@@ -36,20 +36,71 @@ fig = px.bar(
     x='Name', 
     y='Market_Cap_Cleaned', 
     title='Top 10 Cryptocurrencies Market Capitalization',
-    labels={'Market_Cap_Cleaned': 'Market Cap'},
-    color='24h_Change', 
+    labels={'Market_Cap_Cleaned': 'Market Cap (USD)'},
+    color='Market_Cap_Cleaned', # Color by market cap for a nice gradient
+    color_continuous_scale='Blues', # Blue color scale
     hover_data=['Symbol', 'Price', '24h_Change']
 )
 
+# Update figure layout for dark theme
+fig.update_layout(
+    template='plotly_dark',
+    plot_bgcolor='rgba(0,0,0,0)',
+    paper_bgcolor='rgba(0,0,0,0)',
+    font_color='#e0e6ed',
+    title_font_size=24,
+    title_x=0.5,
+    margin=dict(l=40, r=40, t=80, b=40),
+)
+
+
 # Define the layout of the dashboard
-app.layout = html.Div(children=[
-    html.H1(children='Cryptocurrency Price Tracker Dashboard', style={'textAlign': 'center'}),
-    html.Div(children=f'Data Scraped At: {df_latest["Timestamp"].iloc[-1]}', style={'textAlign': 'center', 'marginBottom': '20px'}),
-    dcc.Graph(
-        id='market-cap-graph',
-        figure=fig
-    )
-])
+app.layout = html.Div(
+    style={
+        'backgroundColor': '#0a0e14',
+        'color': '#e0e6ed',
+        'minHeight': '100vh',
+        'padding': '40px',
+        'fontFamily': '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+    },
+    children=[
+        html.H1(
+            children='Cryptocurrency Price Tracker Dashboard', 
+            style={
+                'textAlign': 'center', 
+                'color': '#3498db',
+                'marginBottom': '10px',
+                'fontWeight': '700',
+                'letterSpacing': '-0.5px'
+            }
+        ),
+        html.Div(
+            children=f'Last Scraped At: {df_latest["Timestamp"].iloc[-1]}', 
+            style={
+                'textAlign': 'center', 
+                'marginBottom': '40px',
+                'color': '#8892b0',
+                'fontSize': '1.1rem'
+            }
+        ),
+        html.Div(
+            style={
+                'backgroundColor': '#11171f',
+                'borderRadius': '12px',
+                'padding': '20px',
+                'boxShadow': '0 10px 30px rgba(0,0,0,0.5)',
+                'border': '1px solid #1e293b'
+            },
+            children=[
+                dcc.Graph(
+                    id='market-cap-graph',
+                    figure=fig,
+                    config={'displayModeBar': False}
+                )
+            ]
+        )
+    ]
+)
 
 # --- Run the App (Using the updated app.run() command) ---
 
