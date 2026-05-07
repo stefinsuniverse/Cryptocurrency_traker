@@ -14,76 +14,65 @@ OUTPUT_FILENAME = 'crypto_prices_log.csv'
 MAX_COINS_TO_SCRAPE = 10 
 
 def setup_driver(headless=True):
-    """
-    Sets up the Selenium Chrome WebDriver.
-    """
+    """Sets up the Selenium Chrome WebDriver."""
     print("Setting up Chrome WebDriver...")
     chrome_options = Options()
-    
     if headless:
         chrome_options.add_argument("--headless")
     
-
-    chrome_options.add_argument("--no-sandbox")
-    chrome_options.add_argument("--disable-dev-shm-usage")
-    chrome_options.add_argument("window-size=1920,1080")
-    
-    
+    # Use webdriver_manager to handle the driver executable
     service = Service(ChromeDriverManager().install())
     driver = webdriver.Chrome(service=service, options=chrome_options)
     print("Driver setup complete.")
     return driver
 
 def scrape_data(driver):
-    """
-    Scrapes the CoinMarketCap table data using the corrected XPaths.
-    """
+    """Scrapes the CoinMarketCap table data using corrected, stable XPaths."""
     print(f"Navigating to {COIN_MARKET_CAP_URL}...")
     driver.get(COIN_MARKET_CAP_URL)
     
-
+    # Increased wait time for JavaScript content to load fully
     print("Waiting 10 seconds for page to load dynamic content...")
     time.sleep(10) 
 
     data_list = []
     
     try:
-      
+        # Find all table rows that contain coin data. 
+        # This is the most crucial, stable selector.
         rows = driver.find_elements(By.XPATH, '//table/tbody/tr')
         print(f"Found {len(rows)} potential table rows.")
     except Exception as e:
         print(f"Error locating table rows (//table/tbody/tr): {e}")
         return []
 
-    
+    # --- Extract Details (Using relative XPaths based on column number) ---
     for i, row in enumerate(rows):
         if i >= MAX_COINS_TO_SCRAPE:
             break
 
         try:
-        
+            # 1. Rank: td[2] usually contains the rank number.
             rank_element = row.find_element(By.XPATH, './td[2]')
             rank = rank_element.text.split('\n')[0].strip()
             
-            
+            # 2. Name and Symbol: td[3]
             name_and_symbol_text = row.find_element(By.XPATH, './td[3]').text.split('\n')
             name = name_and_symbol_text[0].strip()
             symbol = name_and_symbol_text[1].strip() if len(name_and_symbol_text) > 1 else 'N/A'
             
-            #
+            # 3. Price: td[4]. Targeting the inner span for the cleaner price text.
             try:
                 price = row.find_element(By.XPATH, './td[4]/div/a/span').text
             except:
-            
                 price = row.find_element(By.XPATH, './td[4]').text
 
-        
+            # 4. 24h Change: td[5]
             change_24h = row.find_element(By.XPATH, './td[5]').text
             
-           
+            # 5. Market Cap: td[7]
             market_cap = row.find_element(By.XPATH, './td[7]').text
 
-    
             coin_data = {
                 'Timestamp': datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                 'Rank': rank,
@@ -97,62 +86,46 @@ def scrape_data(driver):
             print(f"Scraped: Rank {rank}, Name {name}, Price {price}")
 
         except Exception as e:
-          
             print(f"Could not scrape data for row {i+1}. Skipping. Error: {e}")
             continue
             
     return data_list
 
 def save_to_csv(new_data):
-    """
-    Processes the scraped data and saves it to a CSV file, enabling Historical Logging.
-    """
+    """Processes the scraped data and saves it to a CSV file."""
     if not new_data:
         print("No data to save.")
         return
 
-
     df_new = pd.DataFrame(new_data)
     
+    # Simple cleaning for Price and Market_Cap
     for col in ['Price', 'Market_Cap']:
         df_new[col] = df_new[col].astype(str).str.replace('$', '', regex=False).str.replace(',', '', regex=False)
     
-
     if os.path.exists(OUTPUT_FILENAME):
         print(f"\nAppending new data to {OUTPUT_FILENAME}...")
-        
-        
         df_existing = pd.read_csv(OUTPUT_FILENAME)
-        
-        
         df_combined = pd.concat([df_existing, df_new], ignore_index=True)
-        
         df_combined.to_csv(OUTPUT_FILENAME, index=False, mode='w')
     else:
         print(f"\nCreating new file: {OUTPUT_FILENAME}...")
         df_new.to_csv(OUTPUT_FILENAME, index=False)
         
     print(f"Data successfully saved to {OUTPUT_FILENAME}")
- 
     print("\n--- Latest Scraped Data Snippet ---")
     print(df_new.head())
-    print("------------------------------------------")
 
 
 def main():
     """Main execution function for the Price Tracker."""
     driver = None
     try:
-        
         driver = setup_driver(headless=True) 
-        
         scraped_data = scrape_data(driver)
-        
         save_to_csv(scraped_data)
-        
     except Exception as e:
         print(f"\nAn unexpected error occurred in the main process: {e}")
-        
     finally:
         if driver:
             print("\nClosing WebDriver.")
@@ -160,11 +133,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-fig = px.bar()
-
-output_html_file = 'public/crypto_dashboard.html'
-fig.write_html(output_html_file, full_html=True, include_plotlyjs='cdn')
-
-print(f"Interactive chart saved to: {output_html_file}")
-
